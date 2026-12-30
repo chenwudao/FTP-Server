@@ -1,4 +1,11 @@
-# ftpd · 基于 ACE Reactor 的 FTP 服务器
+# FTP Server · 基于 ACE Reactor 的 FTP 服务器
+
+[中文](#zh) · [English](#english)
+
+A C++11 implementation of a subset of FTP. Follow a command from the ACE Reactor through a handler to the passive data connection.
+
+<a id="zh"></a>
+
 
 一个用 C++11 编写的 FTP 协议学习项目。服务器通过 ACE Reactor 分发控制连接上的事件，将命令交给独立的处理类，并使用被动模式数据连接传输目录列表和文件。当前实现覆盖 RFC 959 的一部分命令。
 
@@ -91,3 +98,61 @@ cmake --build out --target doc
 ## 作者
 
 ftpd team - 2026
+
+
+<a id="english"></a>
+
+## English
+
+### Build and inspect
+
+On Debian or Ubuntu, use a recent CMake with `FetchContent_MakeAvailable`. The first configuration fetches Google Test 1.12.1. Build in `out/` to avoid reusing the checked-in build cache.
+
+```bash
+sudo apt install build-essential git cmake libace-dev
+git clone https://github.com/chenwudao/FTP-Server.git
+cd FTP-Server
+cmake -S . -B out
+cmake --build out --parallel
+./out/bin/ftpd -h
+./out/bin/ftpd_test --gtest_list_tests
+```
+
+The last two commands print help and list tests without opening a listener. Run the tests from a fresh temporary directory because the command tests remove their `test_data_root_cmd` subdirectory during cleanup.
+
+```bash
+test_bin="$PWD/out/bin/ftpd_test"
+test_dir="$(mktemp -d /tmp/ftpd-tests.XXXXXXXX)" && (
+  cd "$test_dir" && "$test_bin"
+)
+```
+
+[Core tests](tests/test_main.cpp) cover responses, authentication state and transfer modes. [Command tests](tests/CommandTests.cpp) exercise handlers with a mock connection. A passing run does not check a complete passive transfer between two network peers.
+
+### Follow a request
+
+[FTPServer](src/FTPServer.cpp) manages the server and loads accounts. [FTPConnection](src/FTPConnection.cpp) dispatches each command to an [ICommand](include/ftpd/ICommand.h) implementation. [FileSystem](src/FileSystem.cpp) resolves paths and [DataConnection](src/DataConnection.cpp) manages the passive channel.
+
+| Handler | Commands |
+| --- | --- |
+| [Authentication](src/commands/AuthCommands.cpp) | USER, PASS |
+| [Directories](src/commands/DirectoryCommands.cpp) | PWD, CWD, MKD, RMD |
+| [Files](src/commands/FileCommands.cpp) | DELE, SIZE, TYPE A, TYPE I |
+| [Transfers](src/commands/TransferCommands.cpp) | PASV, LIST, STOR, RETR |
+| [Session](src/commands/MiscCommands.cpp) | QUIT |
+
+### Local testing only
+
+FTPS is unimplemented. Use an isolated machine, disposable accounts and a passive-mode client. In [main.cpp](src/main.cpp), `-p` selects the port (default 21), `-r` selects a dedicated empty root (default current directory), and `-u` loads a `username:password` file. Keep that file outside both the repository and served directory.
+
+Install Doxygen and Graphviz for the optional HTML reference.
+
+```bash
+sudo apt install doxygen graphviz
+cmake -S . -B out
+cmake --build out --target doc
+```
+
+Open `docs/doxygen/html/index.html`. Future work includes asynchronous transfers, logging, quotas, TLS and CI. A license has yet to be added.
+
+[返回中文](#zh)
